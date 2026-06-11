@@ -1,88 +1,63 @@
 <?php
-declare(strict_types=1);
-session_start();
-include("config.php");
+require_once 'config.php';
+require_once 'functions.php';
 
-if (!isset($_SESSION["user"])) {
-    header("Location: login.php");
+requireLogin();
+
+$id = getPositiveInt($_GET['id'] ?? null, 0);
+
+if (!$id) {
+    header('Location: index.php');
     exit;
 }
 
-$id = (int) ($_GET["id"] ?? 0);
-
-if ($id <= 0) {
-    header("Location: index.php");
-    exit;
-}
-
-$stmt = mysqli_prepare($conn, "SELECT * FROM posts WHERE id = ?");
-mysqli_stmt_bind_param($stmt, "i", $id);
-mysqli_stmt_execute($stmt);
-$result = mysqli_stmt_get_result($stmt);
-$post = mysqli_fetch_assoc($result);
+$stmt = $pdo->prepare('SELECT * FROM posts WHERE id = ?');
+$stmt->execute([$id]);
+$post = $stmt->fetch(PDO::FETCH_ASSOC);
 
 if (!$post) {
-    header("Location: index.php");
+    header('Location: index.php');
     exit;
 }
 
-$message = "";
+$error = '';
 
-if (isset($_POST["update"])) {
-    $title = trim($_POST["title"] ?? "");
-    $content = trim($_POST["content"] ?? "");
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    verifyCsrf();
 
-    if ($title === "" || $content === "") {
-        $message = "Please enter a title and content.";
+    $title = trim($_POST['title'] ?? '');
+    $content = trim($_POST['content'] ?? '');
+
+    if ($title === '' || $content === '') {
+        $error = 'Title and content are required.';
     } else {
-        $update = mysqli_prepare($conn, "UPDATE posts SET title = ?, content = ? WHERE id = ?");
-        mysqli_stmt_bind_param($update, "ssi", $title, $content, $id);
-
-        if (mysqli_stmt_execute($update)) {
-            header("Location: index.php");
-            exit;
-        }
-
-        $message = "Post could not be updated.";
+        $stmt = $pdo->prepare('UPDATE posts SET title = ?, content = ? WHERE id = ?');
+        $stmt->execute([$title, $content, $id]);
+        header('Location: index.php');
+        exit;
     }
 }
+
+require_once 'header.php';
 ?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Edit Post | Blog App</title>
-    <link rel="stylesheet" href="style.css">
-</head>
-<body>
-    <header class="topbar">
-        <h1>Edit Post</h1>
-        <nav>
-            <a class="button secondary" href="index.php">Back</a>
-        </nav>
-    </header>
 
-    <main class="content narrow">
-        <section class="panel">
-            <?php if ($message !== ""): ?>
-                <p class="message error"><?php echo htmlspecialchars($message); ?></p>
-            <?php endif; ?>
+<h1>Edit Post</h1>
 
-            <form method="POST">
-                <label>
-                    Title
-                    <input name="title" value="<?php echo htmlspecialchars($post["title"]); ?>" required>
-                </label>
+<?php if ($error): ?>
+    <p class="error"><?= e($error) ?></p>
+<?php endif; ?>
 
-                <label>
-                    Content
-                    <textarea name="content" required><?php echo htmlspecialchars($post["content"]); ?></textarea>
-                </label>
+<form method="post" class="form">
+    <?= csrfField() ?>
+    <label>
+        Title
+        <input type="text" name="title" value="<?= e($post['title']) ?>" maxlength="255" required>
+    </label>
+    <label>
+        Content
+        <textarea name="content" required><?= e($post['content']) ?></textarea>
+    </label>
+    <button type="submit">Update Post</button>
+</form>
 
-                <button name="update">Update</button>
-            </form>
-        </section>
-    </main>
-</body>
-</html>
+<?php require_once 'footer.php'; ?>

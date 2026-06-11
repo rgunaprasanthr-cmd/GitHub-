@@ -1,70 +1,47 @@
 <?php
-declare(strict_types=1);
-session_start();
-include("config.php");
+require_once 'config.php';
+require_once 'functions.php';
 
-if (!isset($_SESSION["user"])) {
-    header("Location: login.php");
-    exit;
-}
+requireLogin();
 
-$message = "";
+$error = '';
 
-if (isset($_POST["save"])) {
-    $title = trim($_POST["title"] ?? "");
-    $content = trim($_POST["content"] ?? "");
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    verifyCsrf();
 
-    if ($title === "" || $content === "") {
-        $message = "Please enter a title and content.";
+    $title = trim($_POST['title'] ?? '');
+    $content = trim($_POST['content'] ?? '');
+
+    if ($title === '' || $content === '') {
+        $error = 'Title and content are required.';
     } else {
-        $stmt = mysqli_prepare($conn, "INSERT INTO posts (title, content) VALUES (?, ?)");
-        mysqli_stmt_bind_param($stmt, "ss", $title, $content);
-
-        if (mysqli_stmt_execute($stmt)) {
-            header("Location: index.php");
-            exit;
-        }
-
-        $message = "Post could not be saved.";
+        $stmt = $pdo->prepare('INSERT INTO posts (title, content) VALUES (?, ?)');
+        $stmt->execute([$title, $content]);
+        header('Location: index.php');
+        exit;
     }
 }
+
+require_once 'header.php';
 ?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Create Post | Blog App</title>
-    <link rel="stylesheet" href="style.css">
-</head>
-<body>
-    <header class="topbar">
-        <h1>Create Post</h1>
-        <nav>
-            <a class="button secondary" href="index.php">Back</a>
-        </nav>
-    </header>
 
-    <main class="content narrow">
-        <section class="panel">
-            <?php if ($message !== ""): ?>
-                <p class="message error"><?php echo htmlspecialchars($message); ?></p>
-            <?php endif; ?>
+<h1>Add Post</h1>
 
-            <form method="POST">
-                <label>
-                    Title
-                    <input name="title" placeholder="Post title" required>
-                </label>
+<?php if ($error): ?>
+    <p class="error"><?= e($error) ?></p>
+<?php endif; ?>
 
-                <label>
-                    Content
-                    <textarea name="content" placeholder="Write your post" required></textarea>
-                </label>
+<form method="post" class="form">
+    <?= csrfField() ?>
+    <label>
+        Title
+        <input type="text" name="title" maxlength="255" required>
+    </label>
+    <label>
+        Content
+        <textarea name="content" required></textarea>
+    </label>
+    <button type="submit">Save Post</button>
+</form>
 
-                <button name="save">Save</button>
-            </form>
-        </section>
-    </main>
-</body>
-</html>
+<?php require_once 'footer.php'; ?>

@@ -1,21 +1,23 @@
 <?php
-declare(strict_types=1);
-session_start();
-include("config.php");
+require_once 'config.php';
+require_once 'functions.php';
 
-if (!isset($_SESSION["user"])) {
-    header("Location: login.php");
+requireLogin();
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    header('Location: index.php');
     exit;
 }
 
-$id = (int) ($_GET["id"] ?? 0);
+verifyCsrf();
 
-if ($id > 0) {
-    $stmt = mysqli_prepare($conn, "DELETE FROM posts WHERE id = ?");
-    mysqli_stmt_bind_param($stmt, "i", $id);
-    mysqli_stmt_execute($stmt);
+$id = getPositiveInt($_POST['id'] ?? null, 0);
+
+if ($id) {
+    $stmt = $pdo->prepare('DELETE FROM posts WHERE id = ?');
+    $stmt->execute([$id]);
 }
 
-header("Location: index.php");
+header('Location: index.php');
 exit;
 ?>
